@@ -1,0 +1,24 @@
+<p x-show="!assigned.length" class="text-sm text-slate-500">Aún no hay cargas asignadas.</p>
+<table x-show="assigned.length" class="w-full text-sm">
+  <thead class="text-left text-xs uppercase text-slate-500">
+    <tr><th class="py-1">Carga</th><th>Actuador · canal</th><th>Protección</th><th></th></tr>
+  </thead>
+  <tbody>
+    <template x-for="load in assigned" :key="load.id">
+      <tr class="border-t border-slate-100" @mouseenter="hoverLoad(load)" @mouseleave="hoverEnd()">
+        <td class="py-1 font-mono text-xs" x-text="load.code" :title="loadKind(load)"></td>
+        <td class="text-xs" x-text="assignmentText(load)"></td>
+        <td>
+          <select :value="st.assignments[load.id]?.protection_id ?? ''" @change="setProtection(load, $event.target.value)"
+                  class="w-24 rounded border border-slate-300 px-1 py-0.5 text-xs">
+            <option value="">—</option>
+            <template x-for="p in protections" :key="p.id">
+              <option :value="p.id" x-text="moduleName(p.id)" :selected="p.id === st.assignments[load.id]?.protection_id"></option>
+            </template>
+          </select>
+        </td>
+        <td class="text-right"><button type="button" @click="unassign(load)" class="text-xs text-red-600 hover:underline">Quitar</button></td>
+      </tr>
+    </template>
+  </tbody>
+</table>

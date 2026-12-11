@@ -17,7 +17,8 @@
   {# ---------------- Paleta y lista de dispositivos ---------------- #}
   <aside class="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
     <div class="border-b border-slate-200 p-3">
-      <p class="text-xs text-slate-500"><a href="{% url 'projects:detail' project.pk %}" class="hover:underline">{{ project.name }}</a></p>
+      <p class="flex justify-between text-xs text-slate-500"><a href="{% url 'projects:detail' project.pk %}" class="hover:underline">{{ project.name }}</a>
+        <a href="{% url 'panel:project_panel' project.pk %}" class="hover:underline">Cuadro eléctrico →</a></p>
       <select onchange="location.href=this.value" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm font-medium">
         {% for f in floors %}
           <option value="{% url 'projects:floor_editor' f.pk %}" {% if f.pk == floor.pk %}selected{% endif %}>{{ f.code }} · {{ f.name }}</option>

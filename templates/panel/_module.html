@@ -1,0 +1,86 @@
+<p x-show="!selected" class="text-sm text-slate-500">Selecciona un módulo del cuadro para ver sus canales o las cargas que protege.</p>
+<template x-if="selected">
+  <div class="space-y-4">
+    <div>
+      <p class="text-xs uppercase tracking-wide text-slate-500" x-text="subtypeLabel(selected.subtype)"></p>
+      <h2 class="text-lg font-semibold" x-text="selected.model_name"></h2>
+      <p class="text-xs text-slate-500" x-text="`${selected.reference} · ${selected.width}U · posiciones ${selected.position + 1}–${selected.position + selected.width}`"></p>
+    </div>
+    <form @submit.prevent="saveModule()" class="grid grid-cols-3 gap-2 text-sm">
+      <label class="text-xs text-slate-600">Código
+        <input x-model="moduleForm.code" class="mt-0.5 w-full rounded border border-slate-300 px-1 py-0.5 font-mono text-sm"></label>
+      <label class="col-span-2 text-xs text-slate-600">Etiqueta
+        <input x-model="moduleForm.label" placeholder="p. ej. Alumbrado PB" class="mt-0.5 w-full rounded border border-slate-300 px-1 py-0.5 text-sm"></label>
+      <div class="col-span-3 flex justify-between">
+        <button type="submit" class="rounded-md bg-sky-600 px-3 py-1 text-xs font-medium text-white hover:bg-sky-700">Guardar</button>
+        <button type="button" @click="deleteSelected()" class="text-xs text-red-600 hover:underline">Quitar del cuadro</button>
+      </div>
+    </form>
+
+    <template x-if="isProtection(selected)">
+      <div class="space-y-3">
+        <label class="block text-xs text-slate-600">Aguas arriba (p. ej. diferencial del que cuelga)
+          <select :value="selected.upstream_id ?? ''" @change="setUpstream($event.target.value)" class="mt-0.5 w-full rounded border border-slate-300 px-1 py-0.5 text-sm">
+            <option value="">—</option>
+            <template x-for="p in upstreamOptions" :key="p.id">
+              <option :value="p.id" x-text="`${moduleName(p.id)} · ${p.model_name}`" :selected="p.id === selected.upstream_id"></option>
+            </template>
+          </select>
+        </label>
+        <div>
+          <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Cargas protegidas (<span x-text="protectedLoads.length"></span>)</h3>
+          <p x-show="!protectedLoads.length" class="text-sm text-slate-500">Ninguna.</p>
+          <ul class="flex flex-wrap gap-1">
+            <template x-for="load in protectedLoads" :key="load.id">
+              <li class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs" x-text="load.code"></li>
+            </template>
+          </ul>
+        </div>
+      </div>
+    </template>
+
+    <template x-if="isActuator(selected)">
+      <div>
+        <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Canales</h3>
+        <table class="w-full text-sm" data-channel-table>
+          <tbody>
+            <template x-for="row in channelRows" :key="row.channel">
+              <tr class="border-t border-slate-100">
+                <td class="w-8 py-1 font-mono font-semibold" x-text="row.label"></td>
+                <template x-if="row.load && row.primary">
+                  <td class="font-mono text-xs" x-text="row.load.code" :title="loadKind(row.load)"></td>
+                </template>
+                <template x-if="row.load && !row.primary">
+                  <td class="text-xs text-slate-400" x-text="`(${row.load.code}, 2ª salida)`"></td>
+                </template>
+                <template x-if="!row.load">
+                  <td>
+                    <select x-model="channelPick[row.channel]" @change="assignToChannel(row.channel)" class="w-full rounded border border-slate-300 px-1 py-0.5 text-xs">
+                      <option value="">Libre · asignar…</option>
+                      <template x-for="l in candidatesFor(row.channel)" :key="l.id">
+                        <option :value="l.id" x-text="`${l.code} · ${loadKind(l)}`"></option>
+                      </template>
+                    </select>
+                  </td>
+                </template>
+                <td class="w-24 text-xs">
+                  <template x-if="row.load && row.primary">
+                    <select :value="row.assignment?.protection_id ?? ''" @change="setProtection(row.load, $event.target.value)" class="w-full rounded border border-slate-300 px-1 py-0.5 text-xs">
+                      <option value="">Sin MT</option>
+                      <template x-for="p in protections" :key="p.id">
+                        <option :value="p.id" x-text="moduleName(p.id)" :selected="p.id === row.assignment?.protection_id"></option>
+                      </template>
+                    </select>
+                  </template>
+                </td>
+                <td class="w-10 text-right">
+                  <button x-show="row.load && row.primary" type="button" @click="unassign(row.load)" class="text-xs text-red-600 hover:underline">Quitar</button>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </div>
+</template>

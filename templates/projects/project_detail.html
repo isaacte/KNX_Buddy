@@ -8,6 +8,8 @@
   </div>
   <div class="flex gap-2">
     <a href="{% url 'projects:project_edit' project.pk %}" class="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Editar</a>
+    <a href="{% url 'panel:project_panel' project.pk %}"
+       class="rounded-md bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900">Cuadro eléctrico</a>
     <a href="{% url 'projects:floor_create' project.pk %}"
        class="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">Nueva planta</a>
   </div>

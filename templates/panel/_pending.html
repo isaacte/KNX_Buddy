@@ -1,0 +1,53 @@
+<div x-show="!pending.length" class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
+  Todas las cargas del proyecto tienen canal de actuador.
+</div>
+<div x-show="pending.length" class="mb-3 flex items-center justify-between gap-2">
+  <p class="text-xs text-slate-500">Haz clic en una carga para elegir actuador, canal y magnetotérmico.</p>
+  <button type="button" @click="autoAssignAll()" class="shrink-0 rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100"
+          title="Primer actuador compatible con canales libres">Asignar todas</button>
+</div>
+<template x-for="group in pendingByFloor" :key="group.floor">
+  <div class="mb-4">
+    <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500" x-text="`Planta ${group.floor}`"></h3>
+    <ul class="space-y-1">
+      <template x-for="load in group.loads" :key="load.id">
+        <li class="rounded-md border border-slate-200" @mouseenter="hoverLoad(load)" @mouseleave="hoverEnd()" data-pending-load>
+          <button type="button" @click="openLoad(load)" class="flex w-full items-center justify-between px-2 py-1 text-left text-sm hover:bg-slate-50">
+            <span class="font-mono" x-text="load.code"></span>
+            <span class="text-xs text-slate-500" x-text="`${loadKind(load)}${load.room_name ? ' · ' + load.room_name : ''}`"></span>
+          </button>
+          <form x-show="openLoadId === load.id" x-cloak @submit.prevent="submitAssignment(load)" class="space-y-2 border-t border-slate-200 bg-slate-50 p-2 text-sm">
+            <template x-if="!actuatorOptions(load).length">
+              <p class="text-xs text-amber-700">No hay ningún actuador compatible en el cuadro. Añade uno desde la paleta.</p>
+            </template>
+            <label class="block text-xs text-slate-600">Actuador
+              <select x-model="form.actuator_id" @change="pickActuator(load)" class="mt-0.5 w-full rounded border border-slate-300 px-1 py-0.5 text-sm">
+                <option value="">—</option>
+                <template x-for="o in actuatorOptions(load)" :key="o.module.id">
+                  <option :value="o.module.id" :disabled="!o.free.length"
+                          x-text="`${moduleName(o.module.id)} · ${o.module.model_name} (${o.free.length} libres)`"></option>
+                </template>
+              </select>
+            </label>
+            <label class="block text-xs text-slate-600">Canal
+              <select x-model="form.channel" class="mt-0.5 w-full rounded border border-slate-300 px-1 py-0.5 text-sm">
+                <template x-for="ch in channelOptions(load, Number(form.actuator_id))" :key="ch">
+                  <option :value="ch" x-text="channelText(load, Number(form.actuator_id), ch)"></option>
+                </template>
+              </select>
+            </label>
+            <label class="block text-xs text-slate-600">Magnetotérmico
+              <select x-model="form.protection_id" class="mt-0.5 w-full rounded border border-slate-300 px-1 py-0.5 text-sm">
+                <option value="">Sin asignar</option>
+                <template x-for="p in protections" :key="p.id">
+                  <option :value="p.id" x-text="`${moduleName(p.id)} · ${p.model_name}`"></option>
+                </template>
+              </select>
+            </label>
+            <button type="submit" class="rounded-md bg-sky-600 px-3 py-1 text-xs font-medium text-white hover:bg-sky-700">Asignar</button>
+          </form>
+        </li>
+      </template>
+    </ul>
+  </div>
+</template>

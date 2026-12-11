@@ -5,6 +5,7 @@ from ninja import NinjaAPI
 
 from apps.catalog.api import router as catalog_router
 from apps.design.api import router as design_router
+from apps.panel.api import router as panel_router
 from apps.simulator.api import router as sim_router
 
 api = NinjaAPI(title="KNX Buddy API", version="1", urls_namespace="api-v1")
@@ -35,4 +36,5 @@ def health(request):
 
 api.add_router("/catalog", catalog_router)
 api.add_router("/", design_router)
+api.add_router("/", panel_router)
 api.add_router("/sim", sim_router)  # Fase 2: montado pero vacío
