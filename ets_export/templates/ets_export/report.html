@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe KNX · {{ project_name }}</title>
+<style>
+  body { font-family: system-ui, sans-serif; font-size: 12px; color: #111; margin: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 24px 0 8px; border-bottom: 2px solid #111; padding-bottom: 2px; }
+  h3 { font-size: 13px; margin: 14px 0 4px; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 8px; }
+  th, td { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  td.mono, th.mono { font-family: ui-monospace, monospace; white-space: nowrap; }
+  .tag { font-size: 10px; background: #111; color: #fff; padding: 0 4px; border-radius: 3px; }
+  .warn { background: #fff6d6; border: 1px solid #e0b400; padding: 6px 10px; }
+  .noprint { margin-bottom: 12px; }
+  @media print {
+    body { margin: 10mm; }
+    .noprint { display: none; }
+    h2 { break-after: avoid; }
+    tr, .switch { break-inside: avoid; }
+    .pagebreak { break-before: page; }
+  }
+</style>
+</head>
+<body>
+<div class="noprint"><button onclick="window.print()">Imprimir</button></div>
+<h1>{{ project_name }}</h1>
+<div>Informe de mapeo de pulsadores, bornes del cuadro y direcciones de grupo</div>
+
+{% if warnings %}
+<h2>Avisos</h2>
+<div class="warn"><ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul></div>
+{% endif %}
+
+<h2>Mapeo de teclas</h2>
+{% for sw in switches %}
+<div class="switch">
+  <h3>{{ sw.code }}</h3>
+  <table>
+    <thead><tr><th>Tecla</th><th>Pulsación</th><th>Acción</th><th>Cargas / Escena</th><th class="mono">Dir. grupo</th><th>Valor</th></tr></thead>
+    <tbody>
+    {% for r in sw.rows %}
+      <tr>
+        <td>{{ r.button }}</td><td>{{ r.press }}</td><td>{{ r.action }}</td>
+        <td>{{ r.targets }}</td>
+        <td class="mono">{{ r.address }}{% if r.central %} <span class="tag">central</span>{% endif %}</td>
+        <td class="mono">{{ r.value }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% empty %}
+<p>No hay teclas configuradas.</p>
+{% endfor %}
+
+<h2 class="pagebreak">Bornes del cuadro</h2>
+<table>
+  <thead><tr><th>Cuadro</th><th>Carril</th><th>Pos.</th><th>Actuador</th><th>Canal</th><th>Protección</th><th>Carga</th><th>Estancia</th><th>Planta</th><th class="mono">Dir. grupo</th></tr></thead>
+  <tbody>
+  {% for t in terminals %}
+    <tr>
+      <td>{{ t.panel }}</td><td>{{ t.rail|default_if_none:"" }}</td><td>{{ t.position|default_if_none:"" }}</td>
+      <td>{{ t.actuator }}</td><td>{{ t.channel }}</td><td>{{ t.breaker }}</td>
+      <td>{{ t.load_code }} · {{ t.load_name }}</td><td>{{ t.room }}</td><td>{{ t.floor }}</td>
+      <td class="mono">{{ t.address }}</td>
+    </tr>
+  {% empty %}
+    <tr><td colspan="10">No hay cargas asignadas a canales.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% if unassigned %}
+<h3>Cargas sin asignar ({{ unassigned|length }})</h3>
+<ul>{% for u in unassigned %}<li>{{ u.code }} · {{ u.name }}{% if u.room %} ({{ u.room }}){% endif %}</li>{% endfor %}</ul>
+{% endif %}
+
+<h2 class="pagebreak">Direcciones de grupo</h2>
+<table>
+  <thead><tr><th class="mono">Dirección</th><th>Principal</th><th>Intermedio</th><th>Nombre</th><th>DPT</th><th>Descripción</th><th>Cargas enlazadas</th></tr></thead>
+  <tbody>
+  {% for ga in group_addresses %}
+    <tr>
+      <td class="mono">{{ ga.address }}</td><td>{{ ga.main }}</td><td>{{ ga.middle }}</td>
+      <td>{{ ga.name }}</td><td class="mono">{{ ga.dpt }}</td><td>{{ ga.description }}</td><td>{{ ga.linked_loads }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</body>
+</html>
