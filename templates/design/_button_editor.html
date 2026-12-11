@@ -1,0 +1,70 @@
+<div class="mt-4 space-y-3 rounded-lg border border-sky-200 bg-sky-50/40 p-3" data-button-editor>
+  <div class="flex items-center gap-2">
+    <h3 class="font-semibold" x-text="`Tecla ${selectedButton.index}`"></h3>
+    <input x-model="buttonLabel" @change="saveButtonLabel()" @keydown.enter="$el.blur()" placeholder="Etiqueta de la tecla"
+           class="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm">
+  </div>
+
+  <template x-for="press in pressTypes" :key="press">
+    <div class="rounded-md border border-slate-200 bg-white p-2" @mouseenter="hoverDraft(press)" @mouseleave="hoverEnd()"
+         :data-press="press">
+      <div class="flex items-center gap-2">
+        <span class="w-14 text-sm font-medium" x-text="pressLabels[press]"></span>
+        <select x-model="drafts[press].action_type" @change="changeActionType(press)"
+                class="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm" data-action-select>
+          <option value="">— Sin acción —</option>
+          <template x-for="[value, label] in actionTypes" :key="value">
+            <option :value="value" x-text="label" :selected="value === drafts[press].action_type"></option>
+          </template>
+        </select>
+      </div>
+
+      <template x-if="drafts[press].action_type === 'SCENE'">
+        <div class="mt-2">
+          <select x-model.number="drafts[press].scene_id" @change="refreshHighlight()" class="w-full rounded-md border border-slate-300 px-2 py-1 text-sm">
+            <template x-for="scene in scenes" :key="scene.id">
+              <option :value="scene.id" x-text="`${scene.number}: ${scene.name}`" :selected="scene.id === drafts[press].scene_id"></option>
+            </template>
+          </select>
+          <p x-show="!scenes.length" class="mt-1 text-xs text-slate-500">
+            No hay escenas. Créalas en la pestaña <button type="button" class="text-sky-700 underline" @click="tab = 'scenes'">Escenas</button>.
+          </p>
+        </div>
+      </template>
+
+      <template x-if="drafts[press].action_type && drafts[press].action_type !== 'SCENE'">
+        <div class="mt-2">
+          <div class="mb-1 flex flex-wrap gap-2 text-xs">
+            <button type="button" @click="selectAll(press)" class="text-sky-700 hover:underline">Todas</button>
+            <button type="button" @click="selectNone(press)" class="text-sky-700 hover:underline">Ninguna</button>
+            <span class="ml-auto text-slate-500" x-text="`${drafts[press].target_ids.length} seleccionadas`"></span>
+          </div>
+          <ul class="max-h-48 space-y-0.5 overflow-y-auto rounded border border-slate-100 p-1">
+            <template x-for="load in candidates(press)" :key="load.id">
+              <li>
+                <label class="flex cursor-pointer items-center gap-2 rounded px-1 text-sm hover:bg-slate-50"
+                       @mouseenter.stop="hoverDevice(load.id)" @mouseleave.stop="hoverDraft(press)">
+                  <input type="checkbox" :checked="drafts[press].target_ids.includes(load.id)" @change="toggleTarget(press, load.id)">
+                  <span class="font-mono text-xs" x-text="load.code"></span>
+                  <span class="truncate text-xs text-slate-500" x-text="(load.label || roomName(load.room_id)) + floorTag(load)"></span>
+                </label>
+              </li>
+            </template>
+            <li x-show="!candidates(press).length" class="px-1 text-xs text-slate-400">No hay cargas compatibles con esta acción.</li>
+          </ul>
+        </div>
+      </template>
+
+      <div class="mt-2 flex items-center gap-2 text-xs">
+        <button type="button" @click="allOff(press)" class="text-slate-500 hover:text-sky-700 hover:underline"
+                title="Apagar todas las luces del proyecto con esta pulsación">Apagar todo</button>
+        <span class="ml-auto"></span>
+        <button type="button" x-show="isDirty(press)" @click="revertPress(press)" class="rounded px-2 py-1 text-slate-600 hover:bg-slate-100">Descartar</button>
+        <button type="button" x-show="isDirty(press)" @click="savePress(press)" :disabled="saving[press]"
+                class="rounded bg-sky-600 px-3 py-1 font-medium text-white hover:bg-sky-700 disabled:opacity-50" data-save>Guardar</button>
+        <span x-show="!isDirty(press) && action(selectedButton.id, press)" class="text-emerald-600">Guardado</span>
+      </div>
+      <p x-show="pressErrors[press]" x-text="pressErrors[press]" class="mt-1 text-xs text-red-600"></p>
+    </div>
+  </template>
+</div>

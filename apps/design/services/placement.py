@@ -19,15 +19,19 @@ CODE_PREFIX = {
 }
 
 
-def next_code(floor: Floor, catalog_device: CatalogDevice, room: Room | None = None) -> str:
+def next_code(
+    floor: Floor, catalog_device: CatalogDevice, room: Room | None = None, exclude_id: int | None = None
+) -> str:
     """Siguiente código libre en el proyecto.
 
     Cargas: `L-SAL-01`, `D-SAL-02`, `B-HAB1-01` (correlativo por prefijo y estancia).
     Pulsadores: `P-HAB1-6T`, y `P-HAB1-6T-2`, `-3`… si ya existe.
+    `exclude_id` ignora el código de ese dispositivo (para recalcularlo al cambiarlo de estancia).
     """
     prefix = CODE_PREFIX.get(catalog_device.subtype, "X")
     area = room.code if room else floor.code
-    taken = set(PlacedDevice.objects.filter(project_id=floor.project_id).values_list("code", flat=True))
+    others = PlacedDevice.objects.filter(project_id=floor.project_id).exclude(pk=exclude_id)
+    taken = set(others.values_list("code", flat=True))
 
     if catalog_device.is_switch:
         base = f"{prefix}-{area}-{catalog_device.buttons_count}T"

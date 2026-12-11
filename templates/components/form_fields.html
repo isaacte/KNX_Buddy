@@ -1,0 +1,11 @@
+{% if form.non_field_errors %}
+  <div class="sm:col-span-2 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">{{ form.non_field_errors }}</div>
+{% endif %}
+{% for field in form %}
+  <div class="{% if field.name == 'description' or field.name == 'plan_image' %}sm:col-span-2{% endif %}">
+    <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">{{ field.label|capfirst }}</label>
+    {{ field }}
+    {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+  </div>
+{% endfor %}
