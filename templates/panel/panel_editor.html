@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ panel.name }} · Cuadro · KNX Buddy{% endblock %}
+{% block body_class %}h-screen overflow-hidden flex flex-col{% endblock %}
+{% block nav_class %}{% endblock %}
+{% block main_class %}flex-1 min-h-0{% endblock %}
+{% block extra_head %}
+  <script src="{% static 'vendor/konva.min.js' %}" defer></script>
+  <script type="module" src="{% static 'js/din-editor/main.js' %}"></script>
+{% endblock %}
+{% block content %}
+<div id="panel-editor" data-panel-id="{{ panel.pk }}" x-data="panelEditor"
+     @keydown.escape.window="if (!$event.target.closest('input,select,textarea')) select(null)"
+     @keydown.delete.window="if (selected && !$event.target.closest('input,select,textarea')) deleteSelected()"
+     class="flex h-full">
+
+  {# ---------------- Cuadro, carriles y paleta ---------------- #}
+  <aside class="flex w-72 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div class="border-b border-slate-200 p-3">
+      <p class="text-xs text-slate-500"><a href="{% url 'projects:detail' project.pk %}" class="hover:underline">{{ project.name }}</a></p>
+      <div class="mt-1 flex gap-1">
+        <select onchange="location.href=this.value" class="min-w-0 flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm font-medium">
+          {% for p in project.panels.all %}
+            <option value="{% url 'panel:editor' p.pk %}" {% if p.pk == panel.pk %}selected{% endif %}>{{ p.code }} · {{ p.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" @click="newPanel()" title="Nuevo cuadro" class="rounded-md border border-slate-300 px-2 text-sm hover:bg-slate-100">+</button>
+      </div>
+      <h3 class="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Carriles DIN</h3>
+      <ul class="space-y-1">
+        <template x-for="rail in rails" :key="rail.id">
+          <li class="flex items-center gap-2 text-sm">
+            <span class="w-12 text-slate-600" x-text="`Fila ${rail.order}`"></span>
+            <select :value="rail.capacity_modules" @change="resizeRail(rail, $event.target.value)"
+                    class="rounded border border-slate-300 px-1 py-0.5 text-sm" data-rail-capacity>
+              <template x-for="c in capacities" :key="c"><option :value="c" x-text="`${c}U`" :selected="c === rail.capacity_modules"></option></template>
+            </select>
+            <button type="button" @click="deleteRail(rail)" class="ml-auto text-xs text-red-600 hover:underline">Quitar</button>
+          </li>
+        </template>
+      </ul>
+      <div class="mt-2 flex items-center gap-2">
+        <select x-model="newRailCapacity" class="rounded border border-slate-300 px-1 py-0.5 text-sm">
+          <template x-for="c in capacities" :key="c"><option :value="c" x-text="`${c}U`"></option></template>
+        </select>
+        <button type="button" @click="addRail()" class="rounded-md bg-slate-800 px-3 py-1 text-xs font-medium text-white hover:bg-slate-900" data-add-rail>Añadir carril</button>
+      </div>
+      <input type="search" x-model="paletteFilter" placeholder="Buscar en el catálogo…"
+             class="mt-3 w-full rounded-md border border-slate-300 px-2 py-1 text-sm">
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-3">
+      <p class="mb-2 text-xs text-slate-500">Arrastra al carril o haz clic para colocarlo en el primer hueco libre.</p>
+      <template x-for="group in paletteGroups" :key="group.type">
+        <div class="mb-3">
+          <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500" x-text="group.label"></h3>
+          <ul class="space-y-1">
+            <template x-for="item in group.items" :key="item.id">
+              <li draggable="true" @dragstart="paletteDragStart($event, item)" @dragend="paletteDragEnd()" @click="placeFirstFit(item)"
+                  class="cursor-grab rounded-md border border-slate-200 px-2 py-1 text-sm hover:border-sky-400 hover:bg-sky-50"
+                  :title="`${item.manufacturer} ${item.reference}`" data-palette-item>
+                <span class="flex justify-between gap-2"><span x-text="item.name"></span><span class="shrink-0 font-mono text-xs text-slate-500" x-text="`${item.din_modules}U`"></span></span>
+                <span class="block text-xs text-slate-400" x-text="`${item.manufacturer} · ${item.reference}`"></span>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+    </div>
+  </aside>
+
+  {# ---------------- Canvas ---------------- #}
+  <section class="relative flex min-w-0 flex-1 flex-col bg-slate-100">
+    <div class="flex flex-wrap items-center gap-4 border-b border-slate-200 bg-white px-4 py-2 text-sm">
+      <input type="text" :value="st.panel?.name" @change="renamePanel($event.target.value)"
+             class="rounded border border-transparent px-1 font-semibold hover:border-slate-300">
+      <span class="text-slate-500">Cargas: <b x-text="stats.total"></b></span>
+      <span class="text-emerald-700">Asignadas: <b x-text="stats.assigned"></b></span>
+      <span :class="stats.pending ? 'text-amber-700' : 'text-slate-500'">Pendientes: <b x-text="stats.pending" data-pending-count></b></span>
+      <span x-show="stats.unprotected" class="text-slate-500">Sin protección: <b x-text="stats.unprotected"></b></span>
+    </div>
+    <div class="relative min-h-0 flex-1 overflow-auto"
+         @dragover.prevent="paletteDragOver($event)" @dragleave="$event.target === $el && paletteDragEnd()" @drop.prevent="dropOnCanvas($event)">
+      {# x-ignore: Konva gestiona este nodo; los eventos de soltar van en el padre. #}
+      <div id="din-canvas" x-ignore></div>
+      <div x-show="!st.ready" class="absolute inset-0 flex items-center justify-center text-slate-500">Cargando cuadro…</div>
+    </div>
+    <div class="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded bg-white/90 px-2 py-1 text-xs text-slate-500 shadow-sm">
+      <span class="inline-block h-3 w-3 rounded-sm bg-green-600"></span>canal ocupado
+      <span class="ml-2 inline-block h-3 w-3 rounded-sm bg-green-300"></span>2ª salida de persiana
+      <span class="ml-2 inline-block h-3 w-3 rounded-sm border border-slate-400 bg-slate-100"></span>libre
+      <span class="ml-2 inline-block h-3 w-3 rounded-sm border-2 border-amber-500"></span>resaltado
+    </div>
+    <div x-show="message" x-transition x-cloak
+         :class="messageKind === 'ok' ? 'bg-emerald-600' : 'bg-red-600'"
+         class="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md px-4 py-2 text-sm text-white shadow" x-text="message" data-flash></div>
+  </section>
+
+  {# ---------------- Panel lateral ---------------- #}
+  <aside class="flex w-[26rem] shrink-0 flex-col border-l border-slate-200 bg-white">
+    <div class="flex border-b border-slate-200 text-sm">
+      <button type="button" @click="tab = 'pending'" :class="tab === 'pending' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500'"
+              class="flex-1 border-b-2 px-3 py-2 font-medium">Pendientes (<span x-text="pending.length"></span>)</button>
+      <button type="button" @click="tab = 'assigned'" :class="tab === 'assigned' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500'"
+              class="flex-1 border-b-2 px-3 py-2 font-medium">Asignadas (<span x-text="assigned.length"></span>)</button>
+      <button type="button" @click="tab = 'module'" :class="tab === 'module' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500'"
+              class="flex-1 border-b-2 px-3 py-2 font-medium">Módulo</button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-4">
+      <div x-show="tab === 'pending'">{% include "panel/_pending.html" %}</div>
+      <div x-show="tab === 'assigned'" x-cloak>{% include "panel/_assigned.html" %}</div>
+      <div x-show="tab === 'module'" x-cloak>{% include "panel/_module.html" %}</div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

@@ -345,6 +345,14 @@ Validaciones (`panel/services`):
 - `assignment.assign(load, actuator, channel, protection)`: el actuador es `ACTUATOR`, compatible con la carga (persiana → `SHUTTER`/`MULTIFUNCTION`; regulable → `DIMMING`; on/off → `SWITCHING`/`MULTIFUNCTION`), el canal está libre y, si la persiana ocupa `blind_channel_span = 2`, los canales `channel` y `channel+1` están libres (el segundo se reserva por cálculo, no con una fila extra). `protection` debe ser `PROTECTION`.
 - `assignment.unassigned_loads(project)` y `assignment.free_channels(actuator)` alimentan el panel "Cargas pendientes".
 
+Decisiones tomadas al implementar M5:
+
+- Persiana en actuador de 2 salidas: pares fijos A+B, C+D…; el canal inicial debe ser impar.
+- La protección de una carga solo puede ser `MCB` o `RCBO`; diferenciales y sobretensiones cuelgan como `upstream` de otras protecciones (se impiden ciclos).
+- Códigos automáticos por cuadro: `Q` magnetotérmico, `ID` diferencial, `F` sobretensiones, `KA` actuador, `U` fuente/interfaz.
+- Al entrar en el cuadro de un proyecto sin cuadros se crea "Cuadro general" (`CG`) con 2 carriles de 18U.
+- `static/js/din-editor/layout.js` replica en el cliente las reglas de huecos y canales para el rechazo visual; el servidor vuelve a validar.
+
 ### 3.5 `apps.knx`
 
 ```python
@@ -408,6 +416,9 @@ El canvas consume solo esta API; las páginas CRUD sencillas (proyectos, catálo
 | POST/PATCH/DELETE | `/rails/{id}/modules`, `/modules/{id}` | Colocar/mover módulos en carril (valida huecos). |
 | GET | `/projects/{id}/unassigned-loads` | |
 | PUT/DELETE | `/loads/{id}/assignment` | Asignar canal + protección. |
+| POST/PATCH/DELETE | `/projects/{id}/panels`, `/panels/{id}`, `/panels/{id}/rails`, `/rails/{id}` | Cuadros y carriles (12/18/24U; no se reduce por debajo de lo ocupado). |
+| GET | `/modules/{id}/free-channels?load_id=` | Canales libres (tiene en cuenta persianas de 2 salidas). |
+| PUT | `/loads/{id}/protection` | Cambiar solo el magnetotérmico de una carga asignada. |
 | POST | `/projects/{id}/group-addresses/generate` | Regenera GAs (idempotente). |
 | GET | `/projects/{id}/export/ets.csv` | Descarga CSV ETS6. |
 | — | `/sim/...` | **Reservado Fase 2** (router montado pero vacío). |
