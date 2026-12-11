@@ -20,7 +20,9 @@ from ets_export.domain import (
     PressType as P,
     ProjectIn,
 )
-from ets_export.generator import GroupAddressError, generate_group_addresses
+from ets_export.generator import GAScheme, GroupAddressError, generate_group_addresses
+
+FF = GAScheme.FLOOR_FUNCTION
 from ets_export.report import build_report_context
 
 from .fixtures import sample_project
@@ -29,7 +31,7 @@ from .fixtures import sample_project
 class GeneratorTests(unittest.TestCase):
     def setUp(self):
         self.project = sample_project()
-        self.plan = generate_group_addresses(self.project)
+        self.plan = generate_group_addresses(self.project, FF)
 
     def test_addresses_are_unique_and_in_range(self):
         addrs = [g.address for g in self.plan.addresses]
@@ -100,26 +102,55 @@ class GeneratorTests(unittest.TestCase):
     def test_off_on_blind_is_filtered_with_warning(self):
         p = sample_project()
         p.actions = [ButtonActionIn(1, "P", 1, P.SHORT, A.OFF, (100, 101, 103))]
-        plan = generate_group_addresses(p)
+        plan = generate_group_addresses(p, FF)
         self.assertEqual(set(plan.binding(1).load_ids), {100, 101})
         self.assertTrue(any("B-SAL-01" in w for w in plan.warnings))
 
     def test_sub_overflow_raises(self):
         loads = [LoadIn(i, f"L{i}", "x", K.LIGHT_SWITCH, 1) for i in range(128)]
         with self.assertRaises(GroupAddressError):
-            generate_group_addresses(ProjectIn("x", floors=[FloorIn(1, "PB")], loads=loads))
+            generate_group_addresses(ProjectIn("x", floors=[FloorIn(1, "PB")], loads=loads), FF)
 
     def test_generation_is_deterministic(self):
-        again = generate_group_addresses(sample_project())
+        again = generate_group_addresses(sample_project(), FF)
         self.assertEqual(
             [(g.address, g.name) for g in again.addresses],
             [(g.address, g.name) for g in self.plan.addresses],
         )
 
 
-class CsvTests(unittest.TestCase):
+class FunctionFloorSchemeTests(unittest.TestCase):
+    """Default scheme from PLAN.md: main = function, middle = floor."""
+
     def setUp(self):
         self.plan = generate_group_addresses(sample_project())
+
+    def test_layout(self):
+        self.assertEqual(self.plan.for_load(102, F.SWITCH).address, "0/0/1")
+        self.assertEqual(self.plan.for_load(200, F.SWITCH).address, "0/1/1")
+        self.assertEqual(self.plan.for_load(100, F.DIM_RELATIVE).address, "1/0/1")
+        self.assertEqual(self.plan.for_load(202, F.BLIND_MOVE).address, "2/1/1")
+        self.assertEqual(self.plan.binding(6).group_address.address, "3/0/1")
+        self.assertEqual(self.plan.binding(7).group_address.address, "4/0/1")
+        self.assertEqual(self.plan.main_names[0], "Iluminación")
+        self.assertEqual(self.plan.middle_names[(0, 1)], "Planta 1")
+        self.assertEqual(self.plan.main_names[4], "Centrales")
+
+    def test_csv_ranges(self):
+        rows = list(csv.reader(io.StringIO(export_group_addresses_csv(self.plan))))
+        self.assertEqual(rows[1], ["Iluminación", "", "", "0/-/-", "", "", "", "", ""])
+        self.assertEqual(rows[2], ["", "Planta baja", "", "0/0/-", "", "", "", "", ""])
+
+    def test_more_than_8_floors_rejected(self):
+        p = ProjectIn("x", floors=[FloorIn(i, f"P{i}", i) for i in range(9)])
+        with self.assertRaises(GroupAddressError):
+            generate_group_addresses(p)
+        generate_group_addresses(p, FF)  # fine with floor-first
+
+
+class CsvTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = generate_group_addresses(sample_project(), FF)
 
     def parse(self, text, delimiter=","):
         return list(csv.reader(io.StringIO(text), delimiter=delimiter))
@@ -169,14 +200,14 @@ class CsvTests(unittest.TestCase):
     def test_quotes_in_names_are_escaped(self):
         p = sample_project()
         p.loads[1] = LoadIn(101, "L-SAL-02", 'Tira "LED"', K.LIGHT_SWITCH, 1, 10)
-        rows = self.parse(export_group_addresses_csv(generate_group_addresses(p)))
+        rows = self.parse(export_group_addresses_csv(generate_group_addresses(p, FF)))
         self.assertIn('Salón - Tira "LED" - Conmutar', [r[2] for r in rows])
 
 
 class ReportTests(unittest.TestCase):
     def setUp(self):
         self.project = sample_project()
-        self.plan = generate_group_addresses(self.project)
+        self.plan = generate_group_addresses(self.project, FF)
         self.ctx = build_report_context(self.project, self.plan)
 
     def test_key_mapping_rows(self):

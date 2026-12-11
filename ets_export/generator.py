@@ -1,16 +1,20 @@
 """Automatic 3-level group address generator.
 
-Layout (ASSUMPTION, documented in ets_export/README.md):
+Two layouts (ASSUMPTION, documented in ets_export/README.md and PLAN.md §6):
 
-* Main 0  "General"            -> centrals and scenes (project-wide)
-    * 0/0/x "Centrales"        one GA per multi-load button action ("Apagar todo")
-    * 0/1/x "Escenas"          one shared scene GA (DPT 17.001); each scene gets a number
-* Main N  one per floor (N = 1.. in floor order)
-    * N/0/x "Iluminación"      switch + switch status of every light (incl. dimmers)
-    * N/1/x "Regulación"       relative dim, absolute value, value status of dimmers
-    * N/2/x "Persianas"        move, stop/slats, position, position status
-  Subs are numbered from 1, ordered by room name then load code, so every
-  load's objects are consecutive and the room is visible in the GA name.
+``GAScheme.FUNCTION_FLOOR`` (default, as in PLAN.md)
+    main 0 Iluminación, 1 Regulación, 2 Persianas, 3 Escenas, 4 Centrales;
+    middle = floor (0..7 in floor order; scenes/centrals use middle 0 "General").
+``GAScheme.FLOOR_FUNCTION``
+    main 0 General (0/0 Centrales, 0/1 Escenas), main N = floor (1..);
+    middle 0 Iluminación, 1 Regulación, 2 Persianas.
+
+Lights (incl. dimmers) get switch + status under Iluminación; dimmers add
+relative dim / value / value status under Regulación; blinds get move,
+stop/slats, position and position status. Multi-load button actions get one
+central GA each (deduplicated by function + load set). All scenes share one
+GA (DPT 17.001) and get a scene number. Subs are numbered from 1, ordered by
+room name then load code; the room is part of the GA name.
 
 KNX limits in 3-level notation: main 0..31, middle 0..7, sub 0..255.
 """
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 from .domain import (
     ActionType,
@@ -34,20 +39,31 @@ MAX_MAIN = 31
 MAX_MIDDLE = 7
 MAX_SUB = 255
 
-GENERAL_MAIN = 0
-MIDDLE_CENTRALS = 0
-MIDDLE_SCENES = 1
+class GAScheme(StrEnum):
+    FUNCTION_FLOOR = "FUNCTION_FLOOR"
+    FLOOR_FUNCTION = "FLOOR_FUNCTION"
 
+
+# Function groups. Per-floor groups double as the index in both layouts.
 MIDDLE_LIGHTING = 0
 MIDDLE_DIMMING = 1
 MIDDLE_BLINDS = 2
+GROUP_SCENES = "SCENES"
+GROUP_CENTRALS = "CENTRALS"
 
-MAIN_NAMES = {GENERAL_MAIN: "General"}
-GENERAL_MIDDLE_NAMES = {MIDDLE_CENTRALS: "Centrales", MIDDLE_SCENES: "Escenas"}
-FLOOR_MIDDLE_NAMES = {
+GROUP_NAMES = {
     MIDDLE_LIGHTING: "Iluminación",
     MIDDLE_DIMMING: "Regulación",
     MIDDLE_BLINDS: "Persianas",
+    GROUP_SCENES: "Escenas",
+    GROUP_CENTRALS: "Centrales",
+}
+GENERAL_NAME = "General"
+
+# Where project-wide groups live in each scheme: group -> (main, middle)
+_GLOBAL_SLOTS = {
+    GAScheme.FUNCTION_FLOOR: {GROUP_SCENES: (3, 0), GROUP_CENTRALS: (4, 0)},
+    GAScheme.FLOOR_FUNCTION: {GROUP_CENTRALS: (0, 0), GROUP_SCENES: (0, 1)},
 }
 
 # function -> (middle group, DPT, label)
@@ -194,22 +210,50 @@ def _action_ref(a: ButtonActionIn) -> str:
     return f"{a.switch_code} T{a.button_index} {PRESS_LABELS[a.press_type]}"
 
 
-def generate_group_addresses(project: ProjectIn) -> GroupAddressPlan:
+def generate_group_addresses(
+    project: ProjectIn, scheme: GAScheme = GAScheme.FUNCTION_FLOOR
+) -> GroupAddressPlan:
+    scheme = GAScheme(scheme)
     floors = sorted(project.floors, key=lambda f: (f.order, f.id))
-    if len(floors) > MAX_MAIN:
-        raise GroupAddressError(f"Máximo {MAX_MAIN} plantas en direcciones de 3 niveles.")
-    floor_main = {f.id: i + 1 for i, f in enumerate(floors)}
+    floor_index = {f.id: i for i, f in enumerate(floors)}
     rooms = {r.id: r for r in project.rooms}
     loads = {l.id: l for l in project.loads}
 
-    main_names = dict(MAIN_NAMES)
-    middle_names: dict[tuple[int, int], str] = {
-        (GENERAL_MAIN, m): n for m, n in GENERAL_MIDDLE_NAMES.items()
-    }
-    for f in floors:
-        main_names[floor_main[f.id]] = f.name
-        for m, n in FLOOR_MIDDLE_NAMES.items():
-            middle_names[(floor_main[f.id], m)] = n
+    main_names: dict[int, str] = {}
+    middle_names: dict[tuple[int, int], str] = {}
+    global_slots = _GLOBAL_SLOTS[scheme]
+    if scheme == GAScheme.FUNCTION_FLOOR:
+        if len(floors) > MAX_MIDDLE + 1:
+            raise GroupAddressError(
+                f"El esquema función/planta admite {MAX_MIDDLE + 1} plantas; usa planta/función."
+            )
+
+        def slot(floor_id: int, group: int) -> tuple[int, int]:
+            return group, floor_index[floor_id]
+
+        for group in (MIDDLE_LIGHTING, MIDDLE_DIMMING, MIDDLE_BLINDS):
+            main_names[group] = GROUP_NAMES[group]
+            for f in floors:
+                middle_names[(group, floor_index[f.id])] = f.name
+        for group, (main, middle) in global_slots.items():
+            main_names[main] = GROUP_NAMES[group]
+            middle_names[(main, middle)] = GENERAL_NAME
+    else:
+        if len(floors) > MAX_MAIN:
+            raise GroupAddressError(f"Máximo {MAX_MAIN} plantas en direcciones de 3 niveles.")
+
+        def slot(floor_id: int, group: int) -> tuple[int, int]:
+            return floor_index[floor_id] + 1, group
+
+        main_names[0] = GENERAL_NAME
+        for group, (main, middle) in global_slots.items():
+            middle_names[(main, middle)] = GROUP_NAMES[group]
+        for f in floors:
+            main_names[floor_index[f.id] + 1] = f.name
+            for group in (MIDDLE_LIGHTING, MIDDLE_DIMMING, MIDDLE_BLINDS):
+                middle_names[(floor_index[f.id] + 1, group)] = GROUP_NAMES[group]
+    scene_main, scene_middle = global_slots[GROUP_SCENES]
+    central_main, central_middle = global_slots[GROUP_CENTRALS]
 
     counter = _SubCounter()
     addresses: list[GroupAddress] = []
@@ -222,12 +266,12 @@ def generate_group_addresses(project: ProjectIn) -> GroupAddressPlan:
         return (room.name.lower() if room else "~", l.code)
 
     for load in sorted(project.loads, key=load_key):
-        if load.floor_id not in floor_main:
+        if load.floor_id not in floor_index:
             raise GroupAddressError(f"La carga {load.code} apunta a una planta inexistente.")
-        main = floor_main[load.floor_id]
         room = rooms.get(load.room_id) if load.room_id is not None else None
         prefix = f"{room.name} - " if room else ""
-        for function, middle, dpt, label in LOAD_FUNCTIONS[load.kind]:
+        for function, group, dpt, label in LOAD_FUNCTIONS[load.kind]:
+            main, middle = slot(load.floor_id, group)
             ga = GroupAddress(
                 main=main,
                 middle=middle,
@@ -260,9 +304,9 @@ def generate_group_addresses(project: ProjectIn) -> GroupAddressPlan:
     scene_ga: GroupAddress | None = None
     if project.scenes:
         scene_ga = GroupAddress(
-            main=GENERAL_MAIN,
-            middle=MIDDLE_SCENES,
-            sub=counter.take(GENERAL_MAIN, MIDDLE_SCENES, "escenas"),
+            main=scene_main,
+            middle=scene_middle,
+            sub=counter.take(scene_main, scene_middle, "escenas"),
             name="Escenas - Activar",
             dpt="17.001",
             function=Function.SCENE,
@@ -328,9 +372,9 @@ def generate_group_addresses(project: ProjectIn) -> GroupAddressPlan:
         if ga is None:
             central_function, dpt = _CENTRAL_FOR[function]
             ga = GroupAddress(
-                main=GENERAL_MAIN,
-                middle=MIDDLE_CENTRALS,
-                sub=counter.take(GENERAL_MAIN, MIDDLE_CENTRALS, ref),
+                main=central_main,
+                middle=central_middle,
+                sub=counter.take(central_main, central_middle, ref),
                 name=f"Central {ACTION_LABELS[action.action_type]} ({len(target_ids)} cargas) - {ref}",
                 dpt=dpt,
                 function=central_function,
