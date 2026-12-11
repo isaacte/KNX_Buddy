@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.knx",
     "apps.reports",
     "apps.simulator",
+    "ets_export",
 ]
 
 MIDDLEWARE = [
