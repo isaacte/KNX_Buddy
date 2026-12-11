@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 
@@ -19,11 +20,18 @@ def device_list(request):
         qs = qs.filter(device_type=device_type)
     if manufacturer:
         qs = qs.filter(manufacturer_id=manufacturer)
+    if request.GET.get("review"):
+        qs = qs.filter(extra__needs_review=True)
+    page = Paginator(qs, 100).get_page(request.GET.get("page"))
+    params = request.GET.copy()
+    params.pop("page", None)
     context = {
-        "devices": qs,
+        "devices": page.object_list,
+        "page": page,
+        "querystring": params.urlencode(),
         "device_types": DeviceType.choices,
         "manufacturers": Manufacturer.objects.all(),
-        "filters": {"q": q, "type": device_type, "manufacturer": manufacturer},
+        "filters": {"q": q, "type": device_type, "manufacturer": manufacturer, "review": request.GET.get("review", "")},
     }
     # HTMX: al filtrar solo se re-renderiza la tabla.
     template = "catalog/_device_table.html" if request.headers.get("HX-Request") else "catalog/device_list.html"

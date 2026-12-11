@@ -55,6 +55,8 @@ class KnxProduct:
     has_application_program: bool = False
     catalog_sections: list[str] = field(default_factory=list)  # ruta, de la raíz a la hoja
     catalog_names: list[str] = field(default_factory=list)  # nombres de los CatalogItem
+    source_url: str = ""  # ficha web de la que procede (knx.org)
+    review_hints: list[str] = field(default_factory=list)  # avisos de la fuente (p. ej. ancho deducido)
 
     @property
     def search_text(self) -> str:

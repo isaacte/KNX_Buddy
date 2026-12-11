@@ -123,6 +123,10 @@ def _p(text, rail=True, width=None, **kw):
         (_p("Push button 4-fold", rail=False), "INPUT_SWITCH", "PUSHBUTTON", 0, 4, 0),
         (_p("Tastsensor 3 Plus 2fach", rail=False), "INPUT_SWITCH", "PUSHBUTTON", 0, 2, 0),
         (_p("Pulsador KNX 8 teclas con display", rail=False), "INPUT_SWITCH", "PUSHBUTTON", 0, 8, 0),
+        (_p("KNX Push Button Sensor with Display,3-gang,55mm", rail=False), "INPUT_SWITCH", "PUSHBUTTON", 0, 3, 0),
+        (_p("Switch/Blind Actuator, 24/12-Fold, 10A", width=216), "ACTUATOR", "MULTIFUNCTION", 24, 0, 12),
+        (_p("DMX512 Dimming Actuator, 4-Fold", width=72), "ACTUATOR", "DIMMING", 4, 0, 4),
+        (_p("1-10V Dimming Controller, 4-Fold", width=72), "ACTUATOR", "DIMMING", 4, 0, 4),
         (_p("KNX IP Router", width=36), "SYSTEM", "IP_ROUTER", 0, 0, 2),
         (_p("IP Interface secure", width=36), "SYSTEM", "IP_INTERFACE", 0, 0, 2),
         (_p("Spannungsversorgung 640 mA", width=72), "SYSTEM", "POWER_SUPPLY", 0, 0, 4),
@@ -160,6 +164,8 @@ def test_classify_flags_guesses_for_review():
     assert c.din_modules == 4 and c.review
     c = classify(_p("Push button", rail=False))  # sin número de teclas
     assert c.buttons_count == 4 and c.review
+    c = classify(_p("Switch Actuator with current detection,4/8/12-Fold", width=144))  # variantes
+    assert c.channels_count == 12 and c.review
 
 
 @pytest.mark.django_db
@@ -233,3 +239,11 @@ def test_import_upload_view(client):
     assert response.status_code == 200
     assert "5 creados" in response.content.decode()
     assert CatalogDevice.objects.count() == 5
+
+
+@pytest.mark.django_db
+def test_catalog_list_paginates_and_filters_review(client):
+    import_products(parse_knxprod(io.BytesIO(make_knxprod())))
+    response = client.get("/catalogo/?review=1")
+    body = response.content.decode()
+    assert "AKD-0424.01" in body and "SA-1616.01" not in body

@@ -17,6 +17,10 @@ from .classify import classify
 from .parser import KnxProduct
 
 SOURCE = "knxprod"
+KNXORG_SOURCE = "knxorg"
+# Qué importaciones pueden actualizar un modelo según su origen: el .knxprod trae mejores datos que
+# el listado de knx.org, así que puede sustituirlo, pero no al revés.
+UPDATABLE = {SOURCE: {SOURCE, KNXORG_SOURCE}, KNXORG_SOURCE: {KNXORG_SOURCE}}
 
 
 @dataclass
@@ -39,7 +43,7 @@ class ImportReport:
             ("Creados", self.created),
             ("Actualizados", self.updated),
             ("Sin tipo compatible (no importados)", self.unclassified),
-            ("Ya existían sin venir de .knxprod (no tocados)", self.skipped_existing),
+            ("Ya existían con otro origen (no tocados)", self.skipped_existing),
             ("Con errores", self.invalid),
         ]
 
@@ -47,7 +51,7 @@ class ImportReport:
         return (
             f"{len(self.created)} creados, {len(self.updated)} actualizados "
             f"({len(self.needs_review)} para revisar), {len(self.unclassified)} sin tipo compatible, "
-            f"{len(self.skipped_existing)} ya existían sin venir de .knxprod, {len(self.invalid)} con errores."
+            f"{len(self.skipped_existing)} ya existían con otro origen, {len(self.invalid)} con errores."
         )
 
 
@@ -63,6 +67,7 @@ def import_products(
     overwrite: bool = False,
     source_name: str = "",
     dry_run: bool = False,
+    source: str = SOURCE,
 ) -> ImportReport:
     """Crea o actualiza los modelos de catálogo. ``manufacturer_name`` fuerza el fabricante
     (útil para que «GVS» del .knxprod caiga en el «GVS Smart» del seed)."""
@@ -82,6 +87,7 @@ def import_products(
         if result is None:
             report.unclassified.append(label)
             continue
+        result.review += product.review_hints
 
         if name not in manufacturers:
             manufacturers[name] = Manufacturer.objects.get_or_create(name=name[:80])[0]
@@ -91,8 +97,8 @@ def import_products(
         is_new = device is None
         if device is None:
             device = CatalogDevice(manufacturer=manufacturer, reference=reference)
-        elif device.extra.get("source") != SOURCE and not overwrite:
-            report.skipped_existing.append(label)
+        elif device.extra.get("source") not in UPDATABLE[source] and not overwrite:
+            report.skipped_existing.append(label)  # creado a mano, por el seed o con mejores datos
             continue
 
         device.name = (product.text or product.hardware_name or reference)[:120]
@@ -105,10 +111,11 @@ def import_products(
         device.blind_channel_span = result.blind_channel_span
         device.extra = {
             **(device.extra or {}),
-            "source": SOURCE,
+            "source": source,
             "source_file": source_name,
             "knx_manufacturer_id": product.manufacturer_id,
             "knx_product_id": product.product_id,
+            "url": product.source_url,
             "hardware_name": product.hardware_name,
             "width_mm": product.width_mm,
             "bus_current_ma": product.bus_current_ma,

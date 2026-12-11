@@ -23,6 +23,29 @@ Abre <http://localhost:8000>. La primera vez `tailwind` descarga el binario de T
 
 Con Docker y SQLite: `docker compose -f docker-compose.dev.yml up --build`.
 
+### Cargar productos reales de fabricantes
+
+ETS obtiene su catálogo de un servicio interno de KNX sin API pública, así que no se descarga de ahí. Hay dos vías:
+
+1. **Ficheros .knxprod (recomendado).** Son la base de datos de producto que cada fabricante publica para ETS. Descárgalos de su web y súbelos en *Catálogo → Importar .knxprod* o con:
+
+   ```bash
+   python manage.py import_knxprod ~/Descargas/knxprod/ --dry-run --list   # ver qué entraría
+   python manage.py import_knxprod ~/Descargas/GVS.knxprod --manufacturer "GVS Smart"
+   ```
+
+   Vale también un `.knxproj` sin contraseña o un ZIP con varios `.knxprod`. Se leen referencia, nombre, montaje en carril y ancho (18 mm = 1U); tipo, canales y teclas se deducen del nombre. Lo estimado queda marcado *revisar*, y lo que no encaja (sensores, termostatos, entradas binarias, pasarelas…) no se importa.
+
+2. **Listado público de knx.org (uso personal).** Para fabricantes de los que no tengas el .knxprod:
+
+   ```bash
+   python manage.py import_knx_org -m GVS --as "GVS Smart" --dry-run --list
+   ```
+
+   Va a una petición por segundo como mínimo, respeta `robots.txt` y siempre filtra por fabricante. knx.org no da ancho, canales ni teclas, así que casi todo entra para revisar; un .knxprod posterior sustituye esos datos, y nunca al revés. KNX no publica condiciones de reutilización de ese listado: no redistribuyas lo descargado.
+
+Los modelos creados a mano o por el seed no se tocan salvo con `--overwrite`.
+
 ### Tests y lint
 
 ```bash
@@ -45,7 +68,7 @@ El contenedor `web` aplica migraciones, carga el catálogo y crea el superusuari
 |---|---|
 | `config/` | Settings `base`/`dev`/`prod`, URLs y `api.py` (NinjaAPI raíz). |
 | `apps/projects/` | `Project`, `Floor`, `Room`. |
-| `apps/catalog/` | `Manufacturer`, `CatalogDevice`, CRUD web y `seed_knx_catalog`. |
+| `apps/catalog/` | `Manufacturer`, `CatalogDevice`, CRUD web, `seed_knx_catalog` e importadores (`knxprod/`, `knxorg.py`). |
 | `apps/design/` | `PlacedDevice`, `SwitchButton`, `ButtonAction`, `Scene`, `SceneTarget` y servicios `placement` / `mapping` (`resolve_press`). |
 | `apps/panel/` | `Panel`, `DinRail`, `PanelModule`, `ChannelAssignment`. |
 | `apps/knx/` | `GroupRange`, `GroupAddress`. |

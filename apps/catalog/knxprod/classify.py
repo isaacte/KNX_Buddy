@@ -137,7 +137,9 @@ _SWITCHING = _rx(
     r"actuator",
     r"output",
 )
+_ACTUATOR_WORD = _rx(r"actuator", r"aktor", r"actuador", r"attuatore", r"actionneur")
 _ACTUATOR_HINT = _rx(
+    r"dimming controller",
     r"actuator",
     r"aktor",
     r"actuador",
@@ -152,16 +154,23 @@ _ACTUATOR_HINT = _rx(
 
 # "8-fold", "8fach", "8-fach", "8 ch", "8 canales", "8 salidas", "8 teclas", "8-gang", "8x", "8 Kanal"…
 _COUNT = re.compile(
-    r"(?<![\d.,])(\d{1,2})\s*[-‑ ]?\s*(?:fold|fach|f\b|x\b|ch\b|channels?|kan[äa]le?|canal(?:es)?|"
+    r"(?<![\d.])(?<!\d,)(\d{1,2}(?:/\d{1,2})*)\s*[-‑ ]?\s*(?:fold|fach|f\b|x\b|ch\b|channels?|kan[äa]le?|canal(?:es)?|"
     r"salidas?|outputs?|teclas?|gang|g\b|tasten|keys?|buttons?|canali|voies|wippen?|rockers?)",
     re.IGNORECASE,
 )
 
 
 def _count(text: str) -> int | None:
-    values = [int(m.group(1)) for m in _COUNT.finditer(text)]
+    # "4/8/12-Fold" describe variantes o salidas/persianas ("24/12-Fold"): se toma el mayor.
+    values = [max(int(v) for v in m.group(1).split("/")) for m in _COUNT.finditer(text)]
     values = [v for v in values if v > 0]
     return values[0] if values else None
+
+
+def _variant_note(text: str) -> list[str]:
+    if any("/" in m.group(1) for m in _COUNT.finditer(text)):
+        return ["El nombre agrupa varias variantes (p. ej. 4/8/12); comprueba canales o teclas."]
+    return []
 
 
 def _din_modules(product: KnxProduct, review: list[str]) -> int:
@@ -194,8 +203,9 @@ def classify(product: KnxProduct) -> Classification | None:
         return None
 
     # --- Pulsadores (empotrados, no van en carril) ------------------------------------------
-    if not product.is_rail_mounted and _PUSHBUTTON.search(text) and not _ACTUATOR_HINT.search(primary):
+    if not product.is_rail_mounted and _PUSHBUTTON.search(text) and not _ACTUATOR_WORD.search(primary):
         buttons = _count(primary) or _count(text)
+        review += _variant_note(primary)
         if buttons is None:
             review.append("Número de teclas no indicado; se ha supuesto 4.")
             buttons = 4
@@ -225,6 +235,7 @@ def classify(product: KnxProduct) -> Classification | None:
         subtype, span = DeviceSubtype.SWITCHING, 1
         review.append("Tipo de actuador no claro; se ha supuesto conmutación.")
     channels = _count(primary) or _count(text)
+    review += _variant_note(primary)
     if channels is None:
         review.append("Número de canales no indicado; se ha supuesto 1.")
         channels = 1
