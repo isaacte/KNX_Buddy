@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Importar .knxprod · KNX Buddy{% endblock %}
+{% block content %}
+<h1 class="mb-2 text-2xl font-semibold">Importar productos de fabricante (.knxprod)</h1>
+<p class="mb-6 max-w-3xl text-sm text-slate-600">
+  Los ficheros .knxprod son la base de datos de producto que los fabricantes publican para ETS. Se leen la
+  referencia, el nombre, el montaje en carril y el ancho; el tipo, los canales y las teclas se deducen del nombre.
+  Lo que no se puede deducir queda marcado <em>para revisar</em>, y los productos que no encajan (sensores,
+  termostatos, entradas binarias…) no se importan.
+</p>
+<form method="post" enctype="multipart/form-data"
+      class="mb-8 grid max-w-3xl grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-6">
+  {% csrf_token %}
+  {% for field in form %}
+    <div>
+      {% if field.field.widget.input_type == "checkbox" %}
+        <label class="flex items-center gap-2 text-sm text-slate-700">{{ field }} {{ field.label }}</label>
+      {% else %}
+        <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">{{ field.label }}</label>
+        {{ field }}
+      {% endif %}
+      {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+  {% endfor %}
+  <div class="flex gap-3">
+    <button type="submit" class="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">Importar</button>
+    <a href="{% url 'catalog:list' %}" class="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Volver al catálogo</a>
+  </div>
+</form>
+
+{% for r in results %}
+  <section class="mb-6 max-w-5xl rounded-lg border border-slate-200 bg-white p-6">
+    <h2 class="mb-2 font-semibold">{{ r.file }}</h2>
+    {% if r.error %}
+      <p class="text-sm text-red-700">{{ r.error }}</p>
+    {% else %}
+      <p class="mb-3 text-sm text-slate-700">{{ r.report.summary }}</p>
+      {% for title, items in r.report.sections %}
+        {% if items %}
+          <details class="mb-2 text-sm">
+            <summary class="cursor-pointer text-slate-700">{{ title }} ({{ items|length }})</summary>
+            <ul class="ml-5 mt-1 list-disc text-slate-600">{% for item in items %}<li>{{ item }}</li>{% endfor %}</ul>
+          </details>
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+  </section>
+{% endfor %}
+{% endblock %}

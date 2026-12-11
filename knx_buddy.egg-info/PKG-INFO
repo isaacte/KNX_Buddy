@@ -1,0 +1,18 @@
+Metadata-Version: 2.4
+Name: knx-buddy
+Version: 0.1.0
+Summary: Diseño self-hosted de instalaciones KNX: planos, mapeo de pulsadores, cuadro DIN y exportación ETS6.
+Requires-Python: >=3.12
+Requires-Dist: Django<5.3,>=5.2
+Requires-Dist: django-ninja<2,>=1.4
+Requires-Dist: django-tailwind-cli<5,>=4.2
+Requires-Dist: dj-database-url>=2.3
+Requires-Dist: whitenoise>=6.8
+Requires-Dist: Pillow>=11
+Requires-Dist: gunicorn>=23
+Requires-Dist: psycopg[binary]>=3.2
+Provides-Extra: dev
+Requires-Dist: pytest>=8; extra == "dev"
+Requires-Dist: pytest-django>=4.9; extra == "dev"
+Requires-Dist: factory-boy>=3.3; extra == "dev"
+Requires-Dist: ruff>=0.8; extra == "dev"
