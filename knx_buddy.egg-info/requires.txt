@@ -1,0 +1,14 @@
+Django<5.3,>=5.2
+django-ninja<2,>=1.4
+django-tailwind-cli<5,>=4.2
+dj-database-url>=2.3
+whitenoise>=6.8
+Pillow>=11
+gunicorn>=23
+psycopg[binary]>=3.2
+
+[dev]
+pytest>=8
+pytest-django>=4.9
+factory-boy>=3.3
+ruff>=0.8

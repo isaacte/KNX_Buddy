@@ -3,11 +3,15 @@
 {% block content %}
 <div class="mb-6 flex items-center justify-between">
   <h1 class="text-2xl font-semibold">Catálogo KNX</h1>
+  <div class="flex gap-2">
+  <a href="{% url 'catalog:import' %}"
+     class="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Importar .knxprod</a>
   <a href="{% url 'catalog:create' %}"
      class="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">Añadir modelo</a>
+  </div>
 </div>
 <form class="mb-4 flex flex-wrap gap-3" hx-get="{% url 'catalog:list' %}" hx-target="#device-table"
-      hx-trigger="input changed delay:300ms from:input, change from:select" hx-push-url="true">
+      hx-trigger="input changed delay:300ms from:input[type=search], change from:select, change from:input[type=checkbox]" hx-push-url="true">
   <input type="search" name="q" value="{{ filters.q }}" placeholder="Buscar referencia o nombre…"
          class="w-64 rounded-md border border-slate-300 px-3 py-2 text-sm">
   <select name="type" class="rounded-md border border-slate-300 px-3 py-2 text-sm">
@@ -22,6 +26,9 @@
       <option value="{{ m.pk }}" {% if filters.manufacturer == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.name }}</option>
     {% endfor %}
   </select>
+  <label class="flex items-center gap-2 text-sm text-slate-700">
+    <input type="checkbox" name="review" value="1" {% if filters.review %}checked{% endif %}> Solo para revisar
+  </label>
 </form>
 <div id="device-table">{% include "catalog/_device_table.html" %}</div>
 {% endblock %}

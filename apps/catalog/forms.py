@@ -33,3 +33,41 @@ class CatalogDeviceForm(forms.ModelForm):
         for field in self.fields.values():
             if not isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", INPUT)
+
+
+class MultipleFileInput(forms.ClearableFileInput):
+    allow_multiple_selected = True
+
+
+class MultipleFileField(forms.FileField):
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault("widget", MultipleFileInput(attrs={"accept": ".knxprod,.knxproj,.zip"}))
+        super().__init__(*args, **kwargs)
+
+    def clean(self, data, initial=None):
+        single = super().clean
+        if isinstance(data, list | tuple):
+            return [single(d, initial) for d in data]
+        return [single(data, initial)]
+
+
+class KnxprodImportForm(forms.Form):
+    files = MultipleFileField(
+        label="Ficheros .knxprod",
+        help_text="Descárgalos de la web del fabricante. También vale un .knxproj o un ZIP con varios .knxprod.",
+    )
+    manufacturer = forms.CharField(
+        label="Fabricante (opcional)",
+        required=False,
+        max_length=80,
+        help_text="Déjalo vacío para usar el nombre del fichero. Escribe p. ej. «GVS Smart» para unirlo al del seed.",
+    )
+    overwrite = forms.BooleanField(
+        label="Sobrescribir modelos creados a mano o por el seed", required=False, initial=False
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            if not isinstance(field.widget, forms.CheckboxInput | forms.FileInput):
+                field.widget.attrs.setdefault("class", INPUT)
