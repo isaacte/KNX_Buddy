@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ floor.name }} · Editor · KNX Buddy{% endblock %}
+{% block body_class %}h-screen overflow-hidden flex flex-col{% endblock %}
+{% block nav_class %}{% endblock %}
+{% block main_class %}flex-1 min-h-0{% endblock %}
+{% block extra_head %}
+  <script src="{% static 'vendor/konva.min.js' %}" defer></script>
+  <script type="module" src="{% static 'js/floor-editor/main.js' %}"></script>
+{% endblock %}
+{% block content %}
+<div id="floor-editor" data-floor-id="{{ floor.pk }}" x-data="floorEditor"
+     @keydown.escape.window="if (!$event.target.closest('input,select,textarea')) select(null)"
+     @keydown.delete.window="if (selected && !$event.target.closest('input,select,textarea')) deleteSelected()"
+     class="flex h-full">
+
+  {# ---------------- Paleta y lista de dispositivos ---------------- #}
+  <aside class="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
+    <div class="border-b border-slate-200 p-3">
+      <p class="text-xs text-slate-500"><a href="{% url 'projects:detail' project.pk %}" class="hover:underline">{{ project.name }}</a></p>
+      <select onchange="location.href=this.value" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm font-medium">
+        {% for f in floors %}
+          <option value="{% url 'projects:floor_editor' f.pk %}" {% if f.pk == floor.pk %}selected{% endif %}>{{ f.code }} · {{ f.name }}</option>
+        {% endfor %}
+      </select>
+      <label class="mt-3 block text-xs font-medium text-slate-600">Estancia para los nuevos</label>
+      <select x-model="activeRoomId" class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1 text-sm">
+        <option value="">Sin estancia (código de planta)</option>
+        <template x-for="room in floorRooms" :key="room.id">
+          <option :value="room.id" x-text="`${room.code} · ${room.name}`"></option>
+        </template>
+      </select>
+      <input type="search" x-model="paletteFilter" placeholder="Buscar en el catálogo…"
+             class="mt-3 w-full rounded-md border border-slate-300 px-2 py-1 text-sm">
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-3">
+      <p class="mb-2 text-xs text-slate-500">Arrastra al plano o haz clic para colocarlo en el centro de la vista.</p>
+      <template x-for="group in paletteGroups" :key="group.type">
+        <div class="mb-3">
+          <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500" x-text="group.label"></h3>
+          <ul class="space-y-1">
+            <template x-for="item in group.items" :key="item.id">
+              <li draggable="true" @dragstart="paletteDragStart($event, item)" @click="placeAtCenter(item)"
+                  class="cursor-grab rounded-md border border-slate-200 px-2 py-1 text-sm hover:border-sky-400 hover:bg-sky-50"
+                  :title="`${item.manufacturer} ${item.reference}`" data-palette-item>
+                <span x-text="item.name"></span>
+                <span class="block text-xs text-slate-400" x-text="`${item.manufacturer} · ${item.reference}`"></span>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </template>
+      <h3 class="mb-1 mt-4 text-xs font-semibold uppercase tracking-wide text-slate-500">
+        En esta planta (<span x-text="floorDevices.length"></span>)
+      </h3>
+      <ul class="space-y-0.5">
+        <template x-for="d in floorDevices" :key="d.id">
+          <li @click="select(d.id)" @mouseenter="hoverDevice(d.id)" @mouseleave="hoverEnd()"
+              :class="st.selection.deviceId === d.id ? 'bg-sky-100 text-sky-900' : 'hover:bg-slate-100'"
+              class="flex cursor-pointer justify-between rounded px-2 py-0.5 font-mono text-xs">
+            <span x-text="d.code"></span><span class="text-slate-400" x-text="d.label"></span>
+          </li>
+        </template>
+      </ul>
+    </div>
+  </aside>
+
+  {# ---------------- Canvas ---------------- #}
+  <section class="relative min-w-0 flex-1 bg-slate-200" @dragover.prevent @drop.prevent="dropOnCanvas($event)">
+    {# x-ignore: Konva gestiona este nodo; Alpine no debe tocarlo (ni sus eventos, por eso el drop va en el padre). #}
+    <div id="floor-canvas" x-ignore class="absolute inset-0"></div>
+    <div class="absolute left-3 top-3 flex gap-1 rounded-md bg-white/90 p-1 shadow">
+      <button type="button" @click="zoomIn()" title="Acercar" class="h-8 w-8 rounded hover:bg-slate-100">+</button>
+      <button type="button" @click="zoomOut()" title="Alejar" class="h-8 w-8 rounded hover:bg-slate-100">−</button>
+      <button type="button" @click="fit()" class="h-8 rounded px-2 text-sm hover:bg-slate-100">Ajustar</button>
+      <span class="self-center px-2 text-xs text-slate-500" x-text="`${Math.round(st.view.scale * 100)} %`"></span>
+    </div>
+    <div x-show="message" x-transition x-cloak
+         :class="messageKind === 'ok' ? 'bg-emerald-600' : 'bg-red-600'"
+         class="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md px-4 py-2 text-sm text-white shadow" x-text="message"></div>
+    <div x-show="!st.ready" class="absolute inset-0 flex items-center justify-center text-slate-500">Cargando plano…</div>
+  </section>
+
+  {# ---------------- Panel lateral ---------------- #}
+  <aside class="flex w-[26rem] shrink-0 flex-col border-l border-slate-200 bg-white">
+    <div class="flex border-b border-slate-200 text-sm">
+      <button type="button" @click="tab = 'device'" :class="tab === 'device' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500'"
+              class="flex-1 border-b-2 px-3 py-2 font-medium">Dispositivo</button>
+      <button type="button" @click="tab = 'scenes'" :class="tab === 'scenes' ? 'border-sky-600 text-sky-700' : 'border-transparent text-slate-500'"
+              class="flex-1 border-b-2 px-3 py-2 font-medium">Escenas (<span x-text="scenes.length"></span>)</button>
+    </div>
+    <div class="min-h-0 flex-1 overflow-y-auto p-4">
+      <div x-show="tab === 'device'">{% include "design/_device_panel.html" %}</div>
+      <div x-show="tab === 'scenes'" x-cloak>{% include "design/_scenes_panel.html" %}</div>
+    </div>
+  </aside>
+</div>
+{% endblock %}

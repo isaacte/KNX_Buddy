@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} · KNX Buddy{% endblock %}
+{% block content %}
+<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+  <div>
+    <h1 class="text-2xl font-semibold">{{ project.name }}</h1>
+    {% if project.description %}<p class="text-sm text-slate-500">{{ project.description }}</p>{% endif %}
+  </div>
+  <div class="flex gap-2">
+    <a href="{% url 'projects:project_edit' project.pk %}" class="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Editar</a>
+    <a href="{% url 'projects:floor_create' project.pk %}"
+       class="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">Nueva planta</a>
+  </div>
+</div>
+
+<div class="space-y-4">
+  {% for floor in floors %}
+    <section class="rounded-lg border border-slate-200 bg-white p-4">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-medium"><span class="font-mono text-sm text-slate-500">{{ floor.code }}</span> {{ floor.name }}</h2>
+          <p class="text-xs text-slate-500">
+            {% if floor.plan_image %}Plano {{ floor.image_width }} × {{ floor.image_height }} px{% else %}Sin plano{% endif %}
+            · {{ floor.device_count }} dispositivo{{ floor.device_count|pluralize }}
+          </p>
+        </div>
+        <div class="flex gap-2">
+          <a href="{% url 'projects:floor_edit' floor.pk %}" class="rounded-md px-3 py-2 text-sm text-slate-600 hover:bg-slate-100">
+            {% if floor.plan_image %}Cambiar plano{% else %}Subir plano{% endif %}</a>
+          <a href="{% url 'projects:floor_editor' floor.pk %}"
+             class="rounded-md bg-slate-800 px-3 py-2 text-sm font-medium text-white hover:bg-slate-900">Abrir editor</a>
+        </div>
+      </div>
+      {% include "projects/_rooms.html" with rooms=floor.rooms.all room_form=floor.room_form %}
+    </section>
+  {% empty %}
+    <div class="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500">
+      Añade la primera planta y sube su plano para empezar a colocar dispositivos.
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}

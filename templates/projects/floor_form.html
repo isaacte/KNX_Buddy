@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% if floor %}Editar {{ floor.name }}{% else %}Nueva planta{% endif %} · KNX Buddy{% endblock %}
+{% block content %}
+<p class="mb-1 text-sm text-slate-500"><a href="{% url 'projects:detail' project.pk %}" class="hover:underline">{{ project.name }}</a></p>
+<h1 class="mb-6 text-2xl font-semibold">{% if floor %}Editar {{ floor.name }}{% else %}Nueva planta{% endif %}</h1>
+<form method="post" enctype="multipart/form-data"
+      class="grid max-w-3xl grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-6 sm:grid-cols-2">
+  {% csrf_token %}
+  {% include "components/form_fields.html" %}
+  {% if floor.plan_image %}
+    <div class="sm:col-span-2">
+      <p class="mb-1 text-sm text-slate-600">Plano actual ({{ floor.image_width }} × {{ floor.image_height }} px)</p>
+      <img src="{{ floor.plan_image.url }}" alt="Plano de {{ floor.name }}" class="max-h-64 rounded border border-slate-200">
+    </div>
+  {% endif %}
+  <div class="flex gap-3 sm:col-span-2">
+    <button type="submit" class="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">Guardar</button>
+    <a href="{% url 'projects:detail' project.pk %}" class="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancelar</a>
+  </div>
+</form>
+{% endblock %}

@@ -23,6 +23,15 @@ Abre <http://localhost:8000>. La primera vez `tailwind` descarga el binario de T
 
 Con Docker y SQLite: `docker compose -f docker-compose.dev.yml up --build`.
 
+### Editor de plano
+
+Proyectos → *Nuevo proyecto* → *Nueva planta* (sube el plano PNG/JPG/SVG) → añade estancias → *Abrir editor*.
+Arrastra luces, persianas y pulsadores desde la paleta; rueda para zoom, arrastrar el fondo para moverte.
+Al seleccionar un pulsador aparecen sus teclas: cada una tiene pulsación corta y larga con una o varias cargas
+(o una escena). Pasar el ratón por una tecla resalta en el plano las cargas que controla.
+
+El JS es ES modules sin bundler (`static/js/core/` estado y API, `static/js/floor-editor/` Konva y panel Alpine).
+
 ### Tests y lint
 
 ```bash

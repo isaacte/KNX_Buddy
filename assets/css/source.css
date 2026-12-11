@@ -4,3 +4,5 @@
 @source "../../templates";
 @source "../../apps";
 @source "../../static/js";
+
+[x-cloak] { display: none !important; }

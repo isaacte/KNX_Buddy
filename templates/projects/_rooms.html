@@ -1,0 +1,21 @@
+<div id="rooms-{{ floor.pk }}">
+  <ul class="mb-3 flex flex-wrap gap-2">
+    {% for room in rooms %}
+      <li class="flex items-center gap-1 rounded-full bg-slate-100 py-1 pl-3 pr-1 text-sm">
+        <span class="font-mono text-xs text-slate-500">{{ room.code }}</span> {{ room.name }}
+        <button type="button" title="Borrar estancia"
+                hx-post="{% url 'projects:room_delete' room.pk %}" hx-target="#rooms-{{ floor.pk }}" hx-swap="outerHTML"
+                hx-confirm="¿Borrar la estancia {{ room.name }}? Sus dispositivos quedan sin estancia."
+                class="rounded-full px-2 text-slate-400 hover:bg-red-100 hover:text-red-600">&times;</button>
+      </li>
+    {% empty %}
+      <li class="text-sm text-slate-400">Sin estancias.</li>
+    {% endfor %}
+  </ul>
+  <form hx-post="{% url 'projects:room_create' floor.pk %}" hx-target="#rooms-{{ floor.pk }}" hx-swap="outerHTML"
+        class="flex flex-wrap items-start gap-2">
+    <div>{{ room_form.name }}{% for e in room_form.name.errors %}<p class="text-xs text-red-600">{{ e }}</p>{% endfor %}</div>
+    <div class="w-28">{{ room_form.code }}{% for e in room_form.code.errors %}<p class="text-xs text-red-600">{{ e }}</p>{% endfor %}</div>
+    <button type="submit" class="rounded-md border border-slate-300 px-3 py-2 text-sm hover:bg-slate-50">Añadir estancia</button>
+  </form>
+</div>
