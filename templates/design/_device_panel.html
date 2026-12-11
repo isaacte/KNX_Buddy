@@ -1,0 +1,91 @@
+<template x-if="!selected">
+  <div class="space-y-3 text-sm text-slate-500">
+    <p>Selecciona un dispositivo en el plano para editarlo.</p>
+    <p>Al seleccionar un <strong>pulsador</strong> verás sus teclas: configura la pulsación corta y la larga de cada una
+      con una o varias cargas o con una escena. Pasa el ratón por una tecla para ver en el plano lo que controla.</p>
+    <p class="text-xs">Rueda: zoom · Arrastrar el fondo: mover · Supr: borrar · Esc: deseleccionar.</p>
+  </div>
+</template>
+
+<template x-if="selected">
+  <div class="space-y-4">
+    {# --- Cabecera y propiedades --- #}
+    <div>
+      <p class="text-xs uppercase tracking-wide text-slate-500" x-text="deviceKind(selected)"></p>
+      <h2 class="font-mono text-lg font-semibold" x-text="selected.code"></h2>
+      <p class="text-xs text-slate-400" x-text="selected.model_name"></p>
+    </div>
+    <div class="grid grid-cols-2 gap-2 text-sm">
+      <label class="col-span-1">
+        <span class="text-xs text-slate-600">Código</span>
+        <input x-model="deviceForm.code" @change="saveDevice('code')" @keydown.enter="$el.blur()"
+               class="w-full rounded-md border border-slate-300 px-2 py-1 font-mono">
+      </label>
+      <label class="col-span-1">
+        <span class="text-xs text-slate-600">Estancia</span>
+        <select x-model="deviceForm.room_id" @change="saveDevice('room_id')" class="w-full rounded-md border border-slate-300 px-2 py-1">
+          <option value="">Sin estancia</option>
+          <template x-for="room in floorRooms" :key="room.id">
+            <option :value="room.id" x-text="room.name" :selected="String(room.id) === String(deviceForm.room_id)"></option>
+          </template>
+        </select>
+      </label>
+      <label class="col-span-2">
+        <span class="text-xs text-slate-600">Etiqueta</span>
+        <input x-model="deviceForm.label" @change="saveDevice('label')" @keydown.enter="$el.blur()"
+               placeholder="p. ej. Lámpara techo" class="w-full rounded-md border border-slate-300 px-2 py-1">
+      </label>
+      <div class="col-span-2 flex justify-between">
+        <button type="button" @click="regenerateCode()" class="text-xs text-sky-700 hover:underline">Recalcular código según estancia</button>
+        <button type="button" @click="deleteSelected()" class="text-xs text-red-600 hover:underline">Borrar dispositivo</button>
+      </div>
+      <p x-show="deviceError" x-text="deviceError" class="col-span-2 text-xs text-red-600"></p>
+    </div>
+
+    {# --- Carga: quién la controla --- #}
+    <template x-if="isLoad(selected)">
+      <div>
+        <h3 class="mb-1 text-sm font-semibold">Controlada por</h3>
+        <ul class="space-y-1 text-sm">
+          <template x-for="c in controllers()" :key="c.action.id">
+            <li @click="select(c.device.id); selectButton(c.button.id)"
+                class="cursor-pointer rounded bg-slate-50 px-2 py-1 hover:bg-sky-50">
+              <span class="font-mono" x-text="`${c.device.code} · T${c.button.index}`"></span>
+              <span class="text-slate-500" x-text="`${pressLabels[c.action.press_type]} · ${summary(c.button.id, c.action.press_type)}`"></span>
+            </li>
+          </template>
+          <li x-show="!controllers().length" class="text-slate-400">Ninguna tecla controla esta carga todavía.</li>
+        </ul>
+      </div>
+    </template>
+
+    {# --- Pulsador: teclas --- #}
+    <template x-if="isSwitch(selected)">
+      <div>
+        <h3 class="mb-2 text-sm font-semibold">Teclas</h3>
+        <div class="grid grid-cols-2 gap-2" data-keypad>
+          <template x-for="b in buttons(selected.id)" :key="b.id">
+            <button type="button" @click="selectButton(b.id)" @mouseenter="hoverButton(b.id)" @mouseleave="hoverEnd()"
+                    :class="st.selection.buttonId === b.id ? 'border-sky-500 bg-sky-50 ring-2 ring-sky-200' : 'border-slate-300 hover:border-sky-400'"
+                    class="rounded-lg border bg-white p-2 text-left shadow-sm" :data-button-index="b.index">
+              <span class="flex items-baseline justify-between">
+                <span class="font-semibold" x-text="`T${b.index}`"></span>
+                <span class="truncate text-xs text-slate-500" x-text="b.label"></span>
+              </span>
+              <span class="mt-1 block truncate text-xs" @mouseenter.stop="hoverButton(b.id, 'SHORT')" @mouseleave.stop="hoverButton(b.id)">
+                <span class="text-slate-400">C:</span> <span x-text="summary(b.id, 'SHORT')"></span>
+              </span>
+              <span class="block truncate text-xs" @mouseenter.stop="hoverButton(b.id, 'LONG')" @mouseleave.stop="hoverButton(b.id)">
+                <span class="text-slate-400">L:</span> <span x-text="summary(b.id, 'LONG')"></span>
+              </span>
+            </button>
+          </template>
+        </div>
+
+        <template x-if="selectedButton">
+          {% include "design/_button_editor.html" %}
+        </template>
+      </div>
+    </template>
+  </div>
+</template>

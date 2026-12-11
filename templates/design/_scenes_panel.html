@@ -1,0 +1,57 @@
+<div class="space-y-3">
+  <div class="flex items-center justify-between">
+    <h2 class="font-semibold">Escenas del proyecto</h2>
+    <button type="button" @click="newScene()" class="rounded-md bg-sky-600 px-3 py-1 text-sm font-medium text-white hover:bg-sky-700">Nueva escena</button>
+  </div>
+
+  <ul class="space-y-1" x-show="!sceneEdit">
+    <template x-for="scene in scenes" :key="scene.id">
+      <li @mouseenter="hoverScene(scene)" @mouseleave="hoverEnd()" @click="editScene(scene)"
+          class="flex cursor-pointer items-center justify-between rounded-md border border-slate-200 px-3 py-2 text-sm hover:border-sky-400">
+        <span><span class="font-mono text-xs text-slate-500" x-text="scene.number"></span> <span x-text="scene.name"></span></span>
+        <span class="text-xs text-slate-500" x-text="`${scene.targets.length} cargas`"></span>
+      </li>
+    </template>
+    <li x-show="!scenes.length" class="text-sm text-slate-400">Sin escenas. Ejemplos: «Noche», «Apagar todo», «Cine».</li>
+  </ul>
+
+  <template x-if="sceneEdit">
+    <div class="space-y-3 rounded-lg border border-sky-200 p-3" @mouseenter="hoverScene(sceneEdit)" @mouseleave="hoverEnd()">
+      <div class="flex gap-2">
+        <input x-model="sceneEdit.name" placeholder="Nombre" class="flex-1 rounded-md border border-slate-300 px-2 py-1 text-sm">
+        <input x-model="sceneEdit.number" type="number" min="1" max="64" placeholder="Nº" title="Número de escena (1–64)"
+               class="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm">
+      </div>
+      <div class="flex gap-3 text-xs">
+        <button type="button" @click="addSceneTarget()" class="text-sky-700 hover:underline">+ Añadir carga</button>
+        <button type="button" @click="addAllLightsOff()" class="text-sky-700 hover:underline">+ Todas las luces en OFF</button>
+      </div>
+      <ul class="space-y-1">
+        <template x-for="(target, i) in sceneEdit.targets" :key="i">
+          <li class="flex items-center gap-1">
+            <select x-model.number="target.device_id" class="w-32 rounded border border-slate-300 px-1 py-0.5 font-mono text-xs">
+              <template x-for="load in loads" :key="load.id">
+                <option :value="load.id" x-text="load.code" :selected="load.id === target.device_id"></option>
+              </template>
+            </select>
+            <select x-model="target.command" class="flex-1 rounded border border-slate-300 px-1 py-0.5 text-xs">
+              <template x-for="[value, label] in sceneCommands" :key="value">
+                <option :value="value" x-text="label" :selected="value === target.command"></option>
+              </template>
+            </select>
+            <input x-show="sceneCommandNeedsValue(target.command)" x-model.number="target.value" type="number" min="0" max="100"
+                   class="w-14 rounded border border-slate-300 px-1 py-0.5 text-xs">
+            <button type="button" @click="sceneEdit.targets.splice(i, 1)" class="px-1 text-slate-400 hover:text-red-600">&times;</button>
+          </li>
+        </template>
+      </ul>
+      <p x-show="sceneError" x-text="sceneError" class="text-xs text-red-600"></p>
+      <div class="flex items-center gap-2 text-sm">
+        <button type="button" x-show="sceneEdit.id" @click="deleteScene(sceneEdit)" class="text-xs text-red-600 hover:underline">Borrar escena</button>
+        <span class="ml-auto"></span>
+        <button type="button" @click="sceneEdit = null" class="rounded px-3 py-1 text-slate-600 hover:bg-slate-100">Cancelar</button>
+        <button type="button" @click="saveScene()" class="rounded bg-sky-600 px-3 py-1 font-medium text-white hover:bg-sky-700">Guardar escena</button>
+      </div>
+    </div>
+  </template>
+</div>

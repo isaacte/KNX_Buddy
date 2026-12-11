@@ -42,9 +42,17 @@ ETS obtiene su catálogo de un servicio interno de KNX sin API pública, así qu
    python manage.py import_knx_org -m GVS --as "GVS Smart" --dry-run --list
    ```
 
-   Va a una petición por segundo como mínimo, respeta `robots.txt` y siempre filtra por fabricante. knx.org no da ancho, canales ni teclas, así que casi todo entra para revisar; un .knxprod posterior sustituye esos datos, y nunca al revés. KNX no publica condiciones de reutilización de ese listado: no redistribuyas lo descargado.
+  Va a una petición por segundo como mínimo, respeta `robots.txt` y siempre filtra por fabricante. knx.org no da ancho, canales ni teclas, así que casi todo entra para revisar; un .knxprod posterior sustituye esos datos, y nunca al revés. KNX no publica condiciones de reutilización de ese listado: no redistribuyas lo descargado.
 
 Los modelos creados a mano o por el seed no se tocan salvo con `--overwrite`.
+### Editor de plano
+
+Proyectos → *Nuevo proyecto* → *Nueva planta* (sube el plano PNG/JPG/SVG) → añade estancias → *Abrir editor*.
+Arrastra luces, persianas y pulsadores desde la paleta; rueda para zoom, arrastrar el fondo para moverte.
+Al seleccionar un pulsador aparecen sus teclas: cada una tiene pulsación corta y larga con una o varias cargas
+(o una escena). Pasar el ratón por una tecla resalta en el plano las cargas que controla.
+
+El JS es ES modules sin bundler (`static/js/core/` estado y API, `static/js/floor-editor/` Konva y panel Alpine).
 
 ### Tests y lint
 
