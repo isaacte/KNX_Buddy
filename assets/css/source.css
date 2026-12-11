@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* Plantillas y JS donde Tailwind busca clases. */
+@source "../../templates";
+@source "../../apps";
+@source "../../static/js";

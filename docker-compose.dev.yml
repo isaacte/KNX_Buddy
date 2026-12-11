@@ -1,0 +1,16 @@
+# Desarrollo con Docker: SQLite, recarga automática y Tailwind en modo watch.
+#   docker compose -f docker-compose.dev.yml up --build
+# (Sin Docker: ver README, "Desarrollo local".)
+services:
+  web:
+    build: .
+    command: python manage.py tailwind runserver 0.0.0.0:8000
+    user: "0"
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.dev
+      DATABASE_URL: sqlite:////app/db.sqlite3
+      DJANGO_MEDIA_ROOT: /app/media
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app

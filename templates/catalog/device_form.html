@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{% if device %}Editar {{ device.reference }}{% else %}Nuevo modelo{% endif %} · KNX Buddy{% endblock %}
+{% block content %}
+<h1 class="mb-6 text-2xl font-semibold">{% if device %}Editar {{ device.reference }}{% else %}Nuevo modelo de catálogo{% endif %}</h1>
+<form method="post" class="grid max-w-3xl grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-white p-6 sm:grid-cols-2">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="sm:col-span-2 rounded-md bg-red-50 px-4 py-2 text-sm text-red-700">{{ form.non_field_errors }}</div>
+  {% endif %}
+  {% for field in form %}
+    <div class="{% if field.name == 'description' %}sm:col-span-2{% endif %}">
+      <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">{{ field.label|capfirst }}</label>
+      {{ field }}
+      {% if field.help_text %}<p class="mt-1 text-xs text-slate-500">{{ field.help_text }}</p>{% endif %}
+      {% for error in field.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}
+    </div>
+  {% endfor %}
+  <div class="flex gap-3 sm:col-span-2">
+    <button type="submit" class="rounded-md bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-700">Guardar</button>
+    <a href="{% url 'catalog:list' %}" class="rounded-md px-4 py-2 text-sm text-slate-600 hover:bg-slate-100">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
