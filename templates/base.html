@@ -1,0 +1,38 @@
+{% load static tailwind_cli %}<!doctype html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}KNX Buddy{% endblock %}</title>
+  {% tailwind_css %}
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  <script src="{% static 'vendor/alpine.min.js' %}" defer></script>
+  {# Las páginas con canvas añaden aquí static/vendor/konva.min.js #}
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="h-full bg-slate-50 text-slate-800" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <header class="border-b border-slate-200 bg-white">
+    <nav class="mx-auto flex max-w-7xl items-center gap-6 px-4 py-3">
+      <a href="{% url 'projects:home' %}" class="text-lg font-semibold text-sky-700">KNX Buddy</a>
+      <a href="{% url 'projects:home' %}" class="text-sm text-slate-600 hover:text-slate-900">Proyectos</a>
+      <a href="{% url 'catalog:list' %}" class="text-sm text-slate-600 hover:text-slate-900">Catálogo</a>
+      <a href="{% url 'admin:index' %}" class="ml-auto text-sm text-slate-500 hover:text-slate-900">Admin</a>
+    </nav>
+  </header>
+  <main class="mx-auto max-w-7xl px-4 py-6">
+    {% if messages %}
+      <div class="mb-4 space-y-2">
+        {% for message in messages %}
+          <div x-data="{ open: true }" x-show="open"
+               class="flex items-center justify-between rounded-md bg-emerald-50 px-4 py-2 text-sm text-emerald-800">
+            <span>{{ message }}</span>
+            <button type="button" @click="open = false" class="text-emerald-600">&times;</button>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

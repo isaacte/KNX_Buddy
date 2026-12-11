@@ -1,0 +1,44 @@
+[project]
+name = "knx-buddy"
+version = "0.1.0"
+description = "Diseño self-hosted de instalaciones KNX: planos, mapeo de pulsadores, cuadro DIN y exportación ETS6."
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=5.2,<5.3",
+    "django-ninja>=1.4,<2",
+    "django-tailwind-cli>=4.2,<5",
+    "dj-database-url>=2.3",
+    "whitenoise>=6.8",
+    "Pillow>=11",
+    "gunicorn>=23",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pytest-django>=4.9",
+    "factory-boy>=3.3",
+    "ruff>=0.8",
+]
+
+# No se distribuye como paquete: `pip install .` solo instala las dependencias.
+[tool.setuptools]
+packages = []
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.dev"
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DJ"]
